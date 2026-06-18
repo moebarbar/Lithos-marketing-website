@@ -46,7 +46,7 @@ npm run dev      # start the dev server → http://localhost:5173
 Copy `.env.example` to `.env.local` and fill in the value. **Without it, the contact
 form still works** — it shows a local success state instead of delivering. Create a
 free endpoint at [Formspree](https://formspree.io) (or Getform/Basin) and paste its
-POST URL. On Vercel/Netlify, set the same variable in the project's env settings.
+POST URL, then add it under **Variables** in your Railway service.
 
 ## Project structure
 
@@ -54,7 +54,9 @@ POST URL. On Vercel/Netlify, set the same variable in the project's env settings
 .
 ├── public/
 │   ├── lithos.svg         # favicon
-│   └── _redirects         # Netlify SPA fallback (copied into dist/)
+│   ├── robots.txt
+│   └── sitemap.xml
+├── railway.json           # Railway build + start config
 ├── src/
 │   ├── components/        # shared layout + UI
 │   │   ├── Layout.tsx     # Nav + Footer + Grain + ScrollProgress (wraps every page)
@@ -86,13 +88,11 @@ POST URL. On Vercel/Netlify, set the same variable in the project's env settings
 ## Routing note (important for hosting)
 
 This app uses **client-side routing** (`BrowserRouter`). Routes like `/about` only
-exist in the browser, so a static host must **rewrite all unknown paths to
-`/index.html`** — otherwise a hard refresh or deep link to `/about` returns 404.
+exist in the browser, so the host must serve `index.html` for **every** path —
+otherwise a hard refresh or deep link to `/about` returns 404.
 
-Config for this is already included:
-
-- **Vercel** → `vercel.json` (`rewrites`)
-- **Netlify** → `netlify.toml` + `public/_redirects`
+This is handled by `serve -s` (the `start` script), which serves `dist/` with the
+single-page-app fallback enabled.
 
 ## Before going live
 
@@ -107,39 +107,32 @@ read by crawlers) and updated per route at runtime in `src/seo.ts`. Because this
 client-rendered SPA, crawlers that don't execute JS see the site-level tags from
 `index.html`; add prerendering/SSR later if you need per-page link previews.
 
-## Deployment
+## Deployment (Railway)
 
-The output is a fully static `dist/` folder. Build with `npm run build`.
+Configured via `railway.json`:
 
-### Vercel
+- **Build:** `npm run build` → static `dist/`
+- **Start:** `npm run start` → `serve -s dist -l $PORT`
 
-Import the repo (auto-detected as Vite). Settings are read from `vercel.json`:
+Railway provides the `$PORT` env var at runtime; `serve` binds it and serves the SPA
+with route fallback. To deploy:
 
-- Build command: `npm run build`
-- Output directory: `dist`
+1. **New Project → Deploy from GitHub repo** and pick `Lithos-marketing-website`.
+   Railway reads `railway.json` and Nixpacks auto-installs/builds.
+2. Under **Settings → Networking**, click **Generate Domain** to get a public URL
+   (or attach a custom domain).
+3. (Optional) Under **Variables**, add `VITE_CONTACT_ENDPOINT` so the contact form
+   delivers. Note: `VITE_*` vars are inlined at **build** time, so add it before the
+   build — Railway redeploys automatically when you change a variable.
 
-Or via CLI: `npm i -g vercel && vercel`.
+Or via CLI: `npm i -g @railway/cli && railway login && railway up`.
 
-### Netlify
+### Run the production server locally
 
-Import the repo. Settings are read from `netlify.toml`:
-
-- Build command: `npm run build`
-- Publish directory: `dist`
-
-For a manual drag-and-drop deploy, run `npm run build` and drop the `dist/` folder
-into Netlify — the bundled `_redirects` file keeps routing working.
-
-### Any static host (S3 / Cloudflare Pages / nginx / etc.)
-
-1. `npm run build`
-2. Serve the `dist/` folder.
-3. Add an SPA fallback so all routes serve `index.html`
-   (e.g. nginx `try_files $uri /index.html;`).
-
-> **GitHub Pages** serves from a subpath and has no rewrite support, so it needs
-> extra setup (a `base` in `vite.config.ts` plus a `404.html` fallback, or
-> `HashRouter`). Vercel/Netlify/Cloudflare Pages are the smoother options.
+```bash
+npm run build
+npm run start        # serves dist/ on http://localhost:3000 (PORT to override)
+```
 
 ## Accessibility & motion
 

@@ -1,141 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import SpotlightReveal from './components/SpotlightReveal'
 
-/* ------------------------------------------------------------------ */
-/* Assets                                                              */
-/* ------------------------------------------------------------------ */
 const BG_IMAGE_1 =
   'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260609_195923_b0ba8ace-1d1d-4f2c-9a28-1ab84b330680.png&w=1280&q=85'
 const BG_IMAGE_2 =
   'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260609_201152_bba90a12-bf12-459f-91f0-51f237dbaf3b.png&w=1280&q=85'
 
-/* Spotlight radius (px) — shared by the lerp loop and the canvas mask */
-const SPOTLIGHT_R = 260
-
-/* ------------------------------------------------------------------ */
-/* RevealLayer — paints a soft circular mask that reveals BG_IMAGE_2  */
-/* ------------------------------------------------------------------ */
-interface RevealLayerProps {
-  image: string
-  cursorX: number
-  cursorY: number
-}
-
-function RevealLayer({ image, cursorX, cursorY }: RevealLayerProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const revealRef = useRef<HTMLDivElement>(null)
-
-  // Size the canvas to the viewport on mount + resize.
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const resize = () => {
-      canvas.width = window.innerWidth
-      canvas.height = window.innerHeight
-    }
-    resize()
-    window.addEventListener('resize', resize)
-    return () => window.removeEventListener('resize', resize)
-  }, [])
-
-  // Redraw the soft mask wherever the (smoothed) cursor is.
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const reveal = revealRef.current
-    if (!canvas || !reveal) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-
-    const gradient = ctx.createRadialGradient(
-      cursorX,
-      cursorY,
-      0,
-      cursorX,
-      cursorY,
-      SPOTLIGHT_R,
-    )
-    gradient.addColorStop(0, 'rgba(255,255,255,1)')
-    gradient.addColorStop(0.4, 'rgba(255,255,255,1)')
-    gradient.addColorStop(0.6, 'rgba(255,255,255,0.75)')
-    gradient.addColorStop(0.75, 'rgba(255,255,255,0.4)')
-    gradient.addColorStop(0.88, 'rgba(255,255,255,0.12)')
-    gradient.addColorStop(1, 'rgba(255,255,255,0)')
-
-    ctx.fillStyle = gradient
-    ctx.beginPath()
-    ctx.arc(cursorX, cursorY, SPOTLIGHT_R, 0, Math.PI * 2)
-    ctx.fill()
-
-    const url = canvas.toDataURL()
-    reveal.style.maskImage = `url(${url})`
-    reveal.style.webkitMaskImage = `url(${url})`
-    reveal.style.maskSize = '100% 100%'
-    reveal.style.webkitMaskSize = '100% 100%'
-  }, [cursorX, cursorY])
-
-  return (
-    <>
-      <canvas
-        ref={canvasRef}
-        className="absolute inset-0 pointer-events-none"
-        style={{ display: 'none' }}
-      />
-      <div
-        ref={revealRef}
-        className="absolute inset-0 bg-center bg-cover bg-no-repeat z-30 pointer-events-none"
-        style={{ backgroundImage: `url(${image})` }}
-      />
-    </>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Hero                                                                */
-/* ------------------------------------------------------------------ */
 export default function Hero() {
-  const mouse = useRef({ x: -999, y: -999 })
-  const smooth = useRef({ x: -999, y: -999 })
-  const rafRef = useRef<number | null>(null)
-  const [cursorPos, setCursorPos] = useState({ x: -999, y: -999 })
-
-  useEffect(() => {
-    const onMove = (e: MouseEvent) => {
-      mouse.current.x = e.clientX
-      mouse.current.y = e.clientY
-    }
-    window.addEventListener('mousemove', onMove)
-
-    const tick = () => {
-      smooth.current.x += (mouse.current.x - smooth.current.x) * 0.1
-      smooth.current.y += (mouse.current.y - smooth.current.y) * 0.1
-      setCursorPos({ x: smooth.current.x, y: smooth.current.y })
-      rafRef.current = requestAnimationFrame(tick)
-    }
-    rafRef.current = requestAnimationFrame(tick)
-
-    return () => {
-      window.removeEventListener('mousemove', onMove)
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-    }
-  }, [])
-
   return (
-    <section
-      className="relative w-full overflow-hidden h-screen bg-black"
+    <SpotlightReveal
+      baseImage={BG_IMAGE_1}
+      revealImage={BG_IMAGE_2}
+      radius={260}
+      easing={0.1}
+      className="h-screen bg-black"
       style={{ height: '100dvh' }}
+      baseClassName="hero-zoom"
     >
-      {/* 1 — Base image */}
-      <div
-        className="absolute inset-0 bg-center bg-cover bg-no-repeat z-10 hero-zoom"
-        style={{ backgroundImage: `url(${BG_IMAGE_1})` }}
-      />
-
-      {/* 2 — Reveal layer */}
-      <RevealLayer image={BG_IMAGE_2} cursorX={cursorPos.x} cursorY={cursorPos.y} />
-
-      {/* 3 — Heading */}
+      {/* Heading */}
       <div className="absolute top-[14%] left-0 right-0 z-50 flex flex-col items-center text-center px-5 pointer-events-none">
         <h1 className="text-white leading-[0.95]">
           <span
@@ -153,7 +35,7 @@ export default function Hero() {
         </h1>
       </div>
 
-      {/* 4 — Bottom-left paragraph */}
+      {/* Bottom-left paragraph */}
       <div
         className="hidden sm:block absolute bottom-14 left-10 md:left-14 max-w-[260px] z-50 hero-anim hero-fade"
         style={{ animationDelay: '0.7s' }}
@@ -164,7 +46,7 @@ export default function Hero() {
         </p>
       </div>
 
-      {/* 5 — Bottom-right block */}
+      {/* Bottom-right block */}
       <div
         className="absolute bottom-10 sm:bottom-24 left-5 right-5 sm:left-auto sm:right-10 md:right-14 max-w-full sm:max-w-[260px] z-50 flex flex-col items-start gap-4 sm:gap-5 hero-anim hero-fade"
         style={{ animationDelay: '0.85s' }}
@@ -180,6 +62,6 @@ export default function Hero() {
           Start Digging
         </Link>
       </div>
-    </section>
+    </SpotlightReveal>
   )
 }
