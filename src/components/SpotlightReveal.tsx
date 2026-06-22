@@ -37,6 +37,11 @@ interface SpotlightRevealProps {
   baseClassName?: string
   /** Overlay content (headings, paragraphs, …). Position it yourself. */
   children?: ReactNode
+  /**
+   * On load, automatically sweep the spotlight across the frame once to
+   * showcase the reveal, then hand control to the cursor on first move.
+   */
+  autoIntro?: boolean
 }
 
 const prefersReducedMotion = () =>
@@ -74,6 +79,7 @@ export default function SpotlightReveal({
   style,
   baseClassName = '',
   children,
+  autoIntro = false,
 }: SpotlightRevealProps) {
   const raw = useRef({ x: -9999, y: -9999 })
   const smooth = useRef({ x: -9999, y: -9999 })
@@ -82,14 +88,44 @@ export default function SpotlightReveal({
 
   // Track the cursor and ease toward it every frame.
   useEffect(() => {
+    const reduce = prefersReducedMotion()
+    const W = window.innerWidth
+    const H = window.innerHeight
+    const cx = W / 2 // sweep is centered on the frame…
+    const cy = H * 0.58 // …and a touch low, where a product usually sits
+
+    // When auto-introducing, seed the spotlight at center so it doesn't fly
+    // in from the corner.
+    if (autoIntro) {
+      raw.current = { x: cx, y: cy }
+      smooth.current = { x: cx, y: cy }
+    }
+
+    let userMoved = false
+    const startedAt = performance.now()
+    const INTRO_MS = 2600
+
     const onMove = (e: MouseEvent) => {
+      userMoved = true
       raw.current.x = e.clientX
       raw.current.y = e.clientY
     }
     window.addEventListener('mousemove', onMove)
 
-    const ease = prefersReducedMotion() ? 1 : Math.min(1, Math.max(0, easing))
+    const ease = reduce ? 1 : Math.min(1, Math.max(0, easing))
     const tick = () => {
+      // Scripted intro sweep until the visitor takes over.
+      if (autoIntro && !userMoved && !reduce) {
+        const elapsed = performance.now() - startedAt
+        if (elapsed < INTRO_MS) {
+          const t = elapsed / INTRO_MS
+          raw.current.x = cx + Math.sin(t * Math.PI * 2) * (W * 0.17)
+          raw.current.y = cy + Math.cos(t * Math.PI * 2) * (H * 0.04)
+        } else {
+          raw.current.x = cx
+          raw.current.y = cy
+        }
+      }
       smooth.current.x += (raw.current.x - smooth.current.x) * ease
       smooth.current.y += (raw.current.y - smooth.current.y) * ease
       setPos({ x: smooth.current.x, y: smooth.current.y })
@@ -101,7 +137,7 @@ export default function SpotlightReveal({
       window.removeEventListener('mousemove', onMove)
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     }
-  }, [easing])
+  }, [easing, autoIntro])
 
   return (
     <section className={`relative w-full overflow-hidden ${className}`} style={style}>

@@ -5,6 +5,7 @@ import About from './pages/About'
 import Features from './pages/Features'
 import Pricing from './pages/Pricing'
 import Contact from './pages/Contact'
+import LunaHero from './luna/LunaHero'
 
 export default function App() {
   return (
@@ -16,6 +17,8 @@ export default function App() {
         <Route path="pricing" element={<Pricing />} />
         <Route path="contact" element={<Contact />} />
       </Route>
+      {/* Standalone concept demo — no Lithos chrome */}
+      <Route path="luna" element={<LunaHero />} />
     </Routes>
   )
 }
